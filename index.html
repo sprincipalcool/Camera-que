@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cámara celular</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111417">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<style>
+:root{--bg:#111417;--panel:#1d2227;--ink:#f2f4f5;--mut:#9aa4ad;--acc:#e8251a;--ok:#2fbf71}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;min-height:100vh}
+header{padding:14px 16px;font-weight:700;font-size:20px;border-bottom:1px solid #2a3036}
+main{max-width:720px;margin:0 auto;padding:16px}
+.hide{display:none!important}
+button{font:inherit;min-height:48px;padding:10px 16px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);font-weight:700}
+button.on{background:var(--ok)}
+.big{display:block;width:100%;margin:10px 0;font-size:18px;min-height:64px}
+input{font:inherit;font-size:28px;letter-spacing:6px;text-align:center;width:100%;padding:12px;border-radius:10px;border:1px solid #39424a;background:#0b0d0f;color:var(--ink)}
+video{width:100%;background:#000;border-radius:12px;max-height:70vh}
+.code{font-size:44px;font-weight:800;letter-spacing:8px;text-align:center;background:var(--panel);border-radius:12px;padding:12px;margin:10px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.row button{flex:1 1 140px}
+.st{color:var(--mut);margin:8px 0}
+.alert{background:var(--acc);color:#fff;padding:12px;border-radius:10px;font-weight:700;text-align:center;margin:10px 0}
+label{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--mut)}
+#marco{position:relative;overflow:hidden;border-radius:12px;background:#000;touch-action:none}
+#lienzo{position:relative;transform-origin:0 0}
+#lienzo video{display:block;border-radius:0;max-height:none}
+#zona{position:absolute;border:3px dashed #ffd400;background:rgba(255,212,0,.12);pointer-events:none}
+#marco.marcando{outline:3px solid #ffd400}
+input[type=range]{width:100%;font-size:16px;letter-spacing:0;padding:0}
+</style>
+</head>
+<body>
+<header>📷 Cámara celular</header>
+<main>
+
+<section id="inicio">
+  <p class="st">Abrí esta página en los dos celulares. Uno filma y el otro mira.</p>
+  <button class="big pri" id="bCam">Usar este celular como CÁMARA</button>
+  <button class="big" id="bVis">Usar este celular como VISOR</button>
+</section>
+
+<section id="cam" class="hide">
+  <p class="st">Código de este celular (ingresalo en el visor):</p>
+  <div class="code" id="codigo">······</div>
+  <video id="vLocal" autoplay playsinline muted></video>
+  <p class="st" id="stCam">Esperando conexión…</p>
+  <label><input type="checkbox" id="chkMov" checked style="width:auto"> Detección de movimiento</label>
+</section>
+
+<section id="vis" class="hide">
+  <div id="conectar">
+    <p class="st">Ingresá el código que muestra el celular cámara:</p>
+    <input id="inCod" inputmode="numeric" maxlength="6" placeholder="000000">
+    <button class="big pri" id="bConectar">Conectar</button>
+  </div>
+  <div id="alerta" class="alert hide">⚠ Movimiento detectado</div>
+  <div id="marco"><div id="lienzo"><video id="vRemoto" autoplay playsinline></video><div id="zona" class="hide"></div></div></div>
+  <p class="st" id="stVis"></p>
+  <div id="ctrlZoom" class="hide">
+    <label>🔍 Zoom <input type="range" id="zoom" min="1" max="5" step="0.1" value="1"></label>
+    <p class="st">Con zoom, arrastrá la imagen con el dedo para moverte. También podés pellizcar.</p>
+    <div class="row">
+      <button id="bZona">🟨 Marcar zona de movimiento</button>
+      <button id="bBorrarZona">✖ Toda la imagen</button>
+    </div>
+  </div>
+  <div class="row hide" id="ctrl">
+    <button id="bHablar">🎙 Mantener para hablar</button>
+    <button id="bGirar">🔄 Cambiar cámara</button>
+    <button id="bLuz">🔦 Linterna</button>
+    <button id="bFoto">📸 Foto</button>
+    <button id="bGrabar">⏺ Grabar</button>
+    <button id="bSonido">🔊 Sonido</button>
+  </div>
+</section>
+
+</main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const PRE='camcel-';
+const ICE={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]}};
+const show=id=>{['inicio','cam','vis'].forEach(s=>$(s).classList.toggle('hide',s!==id))};
+
+/* ============ CÁMARA ============ */
+let peer,stream,facing='environment',call,conn,luz=false,wake;
+async function abrirCamara(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:true});
+  $('vLocal').srcObject=stream;
+}
+async function mantenerDespierto(){
+  try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&stream)mantenerDespierto()});
+
+function iniciarPeerCamara(){
+  const cod=String(Math.floor(100000+Math.random()*900000));
+  peer=new Peer(PRE+cod,ICE);
+  peer.on('open',()=>{$('codigo').textContent=cod});
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){peer.destroy();iniciarPeerCamara();return}
+    $('stCam').textContent='Error: '+e.type;
+  });
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+  peer.on('connection',c=>{
+    conn=c;
+    c.on('open',()=>{
+      $('stCam').textContent='Visor conectado ✔';
+      call=peer.call(c.peer,stream);
+      call.on('stream',s=>{const a=new Audio();a.srcObject=s;a.play().catch(()=>{})});
+    });
+    c.on('data',async d=>{
+      if(d.t==='girar'){
+        facing=facing==='environment'?'user':'environment';
+        await abrirCamara();
+        const pc=call&&call.peerConnection;
+        if(pc)pc.getSenders().forEach(s=>{const n=stream.getTracks().find(t=>s.track&&t.kind===s.track.kind);if(n)s.replaceTrack(n)});
+        luz=false;
+      }
+      if(d.t==='zona'){zonaCam=d.z;$('stCam').textContent=d.z?'Visor conectado ✔ (vigilando una zona)':'Visor conectado ✔'}
+      if(d.t==='luz'){
+        luz=!luz;
+        try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:luz}]});c.send({t:'luz',v:luz})}
+        catch(e){c.send({t:'aviso',m:'Este celular no permite controlar la linterna'})}
+      }
+    });
+    c.on('close',()=>{$('stCam').textContent='Visor desconectado. Esperando…'});
+  });
+}
+
+/* Detección de movimiento */
+const cv=document.createElement('canvas');cv.width=64;cv.height=48;
+const cx=cv.getContext('2d',{willReadFrequently:true});
+let prev=null,ultimo=0,zonaCam=null;
+setInterval(()=>{
+  const v=$('vLocal');
+  if(!stream||!v.videoWidth||!$('chkMov').checked)return;
+  cx.drawImage(v,0,0,64,48);
+  const px=cx.getImageData(0,0,64,48).data;
+  if(prev){
+    let cambio=0,total=0;
+    const z=zonaCam||{x:0,y:0,w:1,h:1};
+    const x0=Math.floor(z.x*64),y0=Math.floor(z.y*48),x1=Math.ceil((z.x+z.w)*64),y1=Math.ceil((z.y+z.h)*48);
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+      const i=(y*64+x)*4;total++;
+      if(Math.abs(px[i]-prev[i])+Math.abs(px[i+1]-prev[i+1])+Math.abs(px[i+2]-prev[i+2])>60)cambio++;
+    }
+    const ahora=Date.now();
+    if(total&&cambio>Math.max(2,total*0.04)&&ahora-ultimo>5000&&conn&&conn.open){ultimo=ahora;conn.send({t:'mov'})}
+  }
+  prev=px;
+},500);
+
+$('bCam').onclick=async()=>{
+  show('cam');
+  try{await abrirCamara();mantenerDespierto();iniciarPeerCamara()}
+  catch(e){$('stCam').textContent='No se pudo abrir la cámara: '+e.message+' (la página debe abrirse por https)'}
+};
+
+/* ============ VISOR ============ */
+let vpeer,vconn,micStream,rec,trozos=[];
+$('bVis').onclick=()=>show('vis');
+$('bConectar').onclick=async()=>{
+  const cod=$('inCod').value.trim();
+  if(!/^\d{6}$/.test(cod)){$('stVis').textContent='El código tiene 6 números.';return}
+  $('stVis').textContent='Conectando…';
+  try{micStream=await navigator.mediaDevices.getUserMedia({audio:true});micStream.getAudioTracks()[0].enabled=false}catch(e){micStream=null}
+  vpeer=new Peer(ICE);
+  vpeer.on('error',e=>{$('stVis').textContent=e.type==='peer-unavailable'?'No se encontró ese código. Revisá que la cámara esté abierta.':'Error: '+e.type});
+  vpeer.on('open',()=>{
+    vconn=vpeer.connect(PRE+cod,{reliable:true});
+    vconn.on('open',()=>{$('stVis').textContent='Conectado ✔';$('conectar').classList.add('hide');$('ctrl').classList.remove('hide');$('ctrlZoom').classList.remove('hide');vconn.send({t:'zona',z:zona})});
+    vconn.on('data',d=>{
+      if(d.t==='mov'){
+        $('alerta').classList.remove('hide');setTimeout(()=>$('alerta').classList.add('hide'),4000);
+        if(navigator.vibrate)navigator.vibrate([300,100,300]);
+        beep();
+      }
+      if(d.t==='luz')$('bLuz').classList.toggle('on',d.v);
+      if(d.t==='aviso')$('stVis').textContent=d.m;
+    });
+    vconn.on('close',()=>{$('stVis').textContent='Se cortó la conexión.';$('conectar').classList.remove('hide')});
+  });
+  vpeer.on('call',c=>{
+    c.answer(micStream||undefined);
+    c.on('stream',s=>{$('vRemoto').srcObject=s;$('vRemoto').play().catch(()=>{})});
+  });
+};
+/* Zoom digital y zona de movimiento */
+let zoom=1,px0=0,py0=0,marcando=false,zona=null;
+try{zona=JSON.parse(localStorage.getItem('camcel-zona'))}catch(e){}
+const marco=$('marco'),lienzo=$('lienzo'),cajaZona=$('zona');
+function limitar(){
+  const W=marco.clientWidth,H=marco.clientHeight;
+  px0=Math.min(0,Math.max(W-W*zoom,px0));py0=Math.min(0,Math.max(H-H*zoom,py0));
+  lienzo.style.transform=`translate(${px0}px,${py0}px) scale(${zoom})`;
+}
+function fijarZoom(z,cx,cy){
+  const W=marco.clientWidth,H=marco.clientHeight;
+  cx=cx??W/2;cy=cy??H/2;
+  const nz=Math.min(5,Math.max(1,z));
+  px0=cx-(cx-px0)*nz/zoom;py0=cy-(cy-py0)*nz/zoom;zoom=nz;
+  $('zoom').value=zoom;limitar();
+}
+function dibujarZona(){
+  if(!zona){cajaZona.classList.add('hide');return}
+  Object.assign(cajaZona.style,{left:zona.x*100+'%',top:zona.y*100+'%',width:zona.w*100+'%',height:zona.h*100+'%'});
+  cajaZona.classList.remove('hide');
+}
+dibujarZona();
+function enviarZona(){
+  try{localStorage.setItem('camcel-zona',JSON.stringify(zona))}catch(e){}
+  dibujarZona();
+  if(vconn&&vconn.open)vconn.send({t:'zona',z:zona});
+}
+$('zoom').oninput=e=>fijarZoom(+e.target.value);
+$('bZona').onclick=()=>{marcando=!marcando;marco.classList.toggle('marcando',marcando);$('bZona').classList.toggle('on',marcando);
+  $('stVis').textContent=marcando?'Arrastrá el dedo sobre la imagen para marcar el recuadro.':''};
+$('bBorrarZona').onclick=()=>{zona=null;enviarZona();$('stVis').textContent='Vigila toda la imagen.'};
+const dedos=new Map();let inicio=null,distIni=0,zoomIni=1;
+const aNorm=(cx,cy)=>{const r=marco.getBoundingClientRect();return{x:Math.min(1,Math.max(0,((cx-r.left)-px0)/(r.width*zoom))),y:Math.min(1,Math.max(0,((cy-r.top)-py0)/(r.height*zoom)))}};
+marco.addEventListener('pointerdown',e=>{
+  marco.setPointerCapture(e.pointerId);dedos.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(marcando){inicio=aNorm(e.clientX,e.clientY);return}
+  if(dedos.size===2){const[a,b]=[...dedos.values()];distIni=Math.hypot(a.x-b.x,a.y-b.y);zoomIni=zoom}
+});
+marco.addEventListener('pointermove',e=>{
+  if(!dedos.has(e.pointerId))return;
+  const ant=dedos.get(e.pointerId);dedos.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(marcando&&inicio){
+    const f=aNorm(e.clientX,e.clientY);
+    zona={x:Math.min(inicio.x,f.x),y:Math.min(inicio.y,f.y),w:Math.abs(f.x-inicio.x),h:Math.abs(f.y-inicio.y)};dibujarZona();return;
+  }
+  if(dedos.size===2){
+    const[a,b]=[...dedos.values()],r=marco.getBoundingClientRect();
+    fijarZoom(zoomIni*Math.hypot(a.x-b.x,a.y-b.y)/distIni,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);
+  }else if(dedos.size===1&&zoom>1){px0+=e.clientX-ant.x;py0+=e.clientY-ant.y;limitar()}
+});
+const soltar=e=>{
+  dedos.delete(e.pointerId);
+  if(marcando&&inicio){
+    inicio=null;
+    if(zona&&zona.w>0.03&&zona.h>0.03){marcando=false;marco.classList.remove('marcando');$('bZona').classList.remove('on');enviarZona();$('stVis').textContent='Zona marcada ✔ Solo avisa si hay movimiento ahí.'}
+  }
+};
+marco.addEventListener('pointerup',soltar);marco.addEventListener('pointercancel',soltar);
+new ResizeObserver(limitar).observe(marco);
+
+function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=880;o.connect(a.destination);o.start();o.stop(a.currentTime+.3)}catch(e){}}
+
+const hablar=on=>{if(micStream){micStream.getAudioTracks()[0].enabled=on;$('bHablar').classList.toggle('on',on)}else $('stVis').textContent='Sin permiso de micrófono.'};
+['pointerdown'].forEach(e=>$('bHablar').addEventListener(e,()=>hablar(true)));
+['pointerup','pointerleave','pointercancel'].forEach(e=>$('bHablar').addEventListener(e,()=>hablar(false)));
+$('bGirar').onclick=()=>vconn&&vconn.send({t:'girar'});
+$('bLuz').onclick=()=>vconn&&vconn.send({t:'luz'});
+$('bSonido').onclick=()=>{const v=$('vRemoto');v.muted=!v.muted;$('bSonido').textContent=v.muted?'🔇 Sonido':'🔊 Sonido'};
+const fecha=()=>new Date().toLocaleString('sv').replace(/[: ]/g,'-');
+const bajar=(url,n)=>{const a=document.createElement('a');a.href=url;a.download=n;a.click()};
+$('bFoto').onclick=()=>{
+  const v=$('vRemoto');if(!v.videoWidth)return;
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+  c.getContext('2d').drawImage(v,0,0);bajar(c.toDataURL('image/jpeg',.92),'foto-'+fecha()+'.jpg');
+};
+$('bGrabar').onclick=()=>{
+  const s=$('vRemoto').srcObject;if(!s)return;
+  if(rec&&rec.state==='recording'){rec.stop();return}
+  trozos=[];
+  const tipo=['video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  rec=new MediaRecorder(s,tipo?{mimeType:tipo}:{});
+  rec.ondataavailable=e=>e.data.size&&trozos.push(e.data);
+  rec.onstop=()=>{const b=new Blob(trozos,{type:rec.mimeType});bajar(URL.createObjectURL(b),'video-'+fecha()+(rec.mimeType.includes('mp4')?'.mp4':'.webm'));$('bGrabar').textContent='⏺ Grabar';$('bGrabar').classList.remove('on')};
+  rec.start(1000);$('bGrabar').textContent='⏹ Detener';$('bGrabar').classList.add('on');
+};
+}
+</script>
+<script>if("serviceWorker"in navigator&&location.hostname!=="localhost")navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
+</body>
+</html>
