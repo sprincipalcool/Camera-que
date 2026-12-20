@@ -47,8 +47,10 @@ html,body{margin:0;height:100%;background:#1c130c;color:var(--crema);font:13px/1
 #marco,#marcoCam{flex:1;min-height:0;position:relative;overflow:hidden;background:#000;touch-action:none}
 #lienzo{position:absolute;transform-origin:0 0}
 #lienzo video,#vLocal{width:100%;height:100%;display:block;object-fit:contain;background:#000}
-#zona{position:absolute;border:2px dashed #ffd400;background:rgba(255,212,0,.10);pointer-events:none}
-#zona.editando{border-style:solid;background:rgba(255,212,0,.22)}
+#zona{position:absolute;border:2px dashed #ffd400;background:none;pointer-events:none}
+#zona.editando{border-style:solid}
+#zona.mov{border:3px solid #ff2a1a;box-shadow:0 0 8px #ff2a1a}
+#marco.mov::after{content:"";position:absolute;inset:0;border:3px solid #ff2a1a;pointer-events:none;z-index:4}
 #marco.editando{outline:2px solid #ffd400;outline-offset:-2px}
 #bFull{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:6px;
   border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.45);color:#fff;font-size:16px;z-index:5;padding:0}
@@ -264,7 +266,7 @@ function iniciarPeerCamara(){
 /* detección de movimiento (solo en la zona marcada) */
 const cv=document.createElement('canvas');cv.width=64;cv.height=48;
 const cx=cv.getContext('2d',{willReadFrequently:true});
-let prev=null,ultimo=0,zonaCam=null;
+let prev=null,movActivo=false,zonaCam=null;
 setInterval(()=>{
   const v=$('vLocal');
   if(!stream||!v.videoWidth||!detectar){prev=null;return}
@@ -278,8 +280,11 @@ setInterval(()=>{
       const i=(y*64+x)*4;total++;
       if(Math.abs(px[i]-prev[i])+Math.abs(px[i+1]-prev[i+1])+Math.abs(px[i+2]-prev[i+2])>60)cambio++;
     }
-    const ahora=Date.now();
-    if(total&&cambio>Math.max(2,total*0.04)&&ahora-ultimo>5000&&conn&&conn.open){ultimo=ahora;conn.send({t:'mov'})}
+    const prop=total?cambio/total:0;
+    if(conn&&conn.open){
+      if(cambio>Math.max(2,total*0.03)){movActivo=true;conn.send({t:'mov',n:Math.min(1,prop/0.35)})}
+      else if(movActivo){movActivo=false;conn.send({t:'mov',n:0})}
+    }
   }
   prev=px;
 },500);
@@ -310,7 +315,7 @@ function abrirConn(){
   });
   c.on('data',d=>{
     ultimoMsg=Date.now();
-    if(d.t==='mov')alertaMov();
+    if(d.t==='mov')nivelMovimiento(d.n??1);
     if(d.t==='luz')$('bLuz').classList.toggle('on',d.v);
     if(d.t==='noche'){$('bNoche').classList.toggle('on',d.v);
       if(d.v)linea(d.hw?'NOCHE: EXPOSICIÓN LARGA + REALCE EN LA CÁMARA':'NOCHE: REALCE EN LA CÁMARA (NO DEJA ALARGAR LA EXPOSICIÓN)');else linea('')}
@@ -373,12 +378,37 @@ function campanita(){
     });
   }catch(e){}
 }
-function alertaMov(){
-  $('alerta').classList.remove('hide');clearTimeout(alertaMov.t);alertaMov.t=setTimeout(()=>$('alerta').classList.add('hide'),3000);
-  if(navigator.vibrate)navigator.vibrate(120);
-  campanita();
+let nivel=0,ultMov=0,pitando=null;
+function pip(n){
+  if(!$('bSonido').classList.contains('on'))return;
+  try{
+    actx=actx||new AudioContext();
+    const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;
+    o.type='sine';o.frequency.value=520+n*560;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.03+n*.13,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.25);
+    o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.3);
+  }catch(e){}
 }
-
+function cicloPitido(){
+  clearTimeout(pitando);pitando=null;
+  if(nivel<=0)return;
+  pip(nivel);
+  pitando=setTimeout(cicloPitido,1400-nivel*1150);
+}
+function marcarMov(on){
+  if(zona)$('zona').classList.toggle('mov',on);else $('marco').classList.toggle('mov',on);
+  if(!on){$('zona').classList.remove('mov');$('marco').classList.remove('mov')}
+  $('alerta').classList.toggle('hide',!on);
+}
+function nivelMovimiento(n){
+  const antes=nivel;nivel=n;ultMov=Date.now();
+  if(n>0){
+    $('alerta').textContent='MOVIMIENTO '+'▮'.repeat(1+Math.round(n*4));
+    marcarMov(true);
+    if(antes<=0){if(navigator.vibrate)navigator.vibrate(100);cicloPitido()}
+  }else{marcarMov(false);clearTimeout(pitando);pitando=null}
+}
+setInterval(()=>{if(nivel>0&&Date.now()-ultMov>1500)nivelMovimiento(0)},500);
 /* avisos titilantes: batería baja y señal baja */
 let batVisor=null;
 if(navigator.getBattery)navigator.getBattery().then(b=>{batVisor=b;['levelchange','chargingchange'].forEach(e=>b.addEventListener(e,avisos))}).catch(()=>{});
