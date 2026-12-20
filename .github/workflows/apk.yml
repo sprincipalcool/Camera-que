@@ -23,7 +23,7 @@ jobs:
           cp ../index.html ../manifest.json ../icono-*.png www/
           npm init -y >/dev/null
           npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
-          npx cap init "Camara celular" ar.camcel.app --web-dir www
+          npx cap init "CamVel" ar.camvel.app --web-dir www
           npx cap add android
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />#' $M
@@ -31,14 +31,16 @@ jobs:
           R=android/app/src/main/res
           rm -rf $R/mipmap-anydpi-v26
           for d in $R/mipmap-*; do cp ../icono-192.png $d/ic_launcher.png; cp ../icono-192.png $d/ic_launcher_round.png; done
+      - name: Firma fija (para poder actualizar sin desinstalar)
+        run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
       - name: Compilar
         run: cd build/android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-      - run: cp build/android/app/build/outputs/apk/debug/app-debug.apk CamaraCelular.apk
+      - run: cp build/android/app/build/outputs/apk/debug/app-debug.apk CamVel.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
-          name: Camara celular ${{ github.run_number }}
-          files: CamaraCelular.apk
+          name: CamVel ${{ github.run_number }}
+          files: CamVel.apk
           make_latest: true
   pagina:
     continue-on-error: true
