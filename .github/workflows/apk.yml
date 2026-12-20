@@ -41,6 +41,7 @@ jobs:
           files: CamaraCelular.apk
           make_latest: true
   pagina:
+    continue-on-error: true
     runs-on: ubuntu-latest
     permissions:
       pages: write
