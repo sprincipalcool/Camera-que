@@ -22,7 +22,7 @@ jobs:
           mkdir -p build/www && cd build
           cp ../index.html ../manifest.json ../icono-*.png www/
           npm init -y >/dev/null
-          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7.1.2 @capacitor-community/screen-brightness@7.0.0 @capacitor-community/keep-awake@7.1.0
           npx cap init "CamVel" ar.camvel.app --web-dir www
           npx cap add android
           M=android/app/src/main/AndroidManifest.xml

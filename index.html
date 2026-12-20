@@ -18,6 +18,9 @@ html,body{margin:0;height:100%;background:#1c130c;color:var(--crema);font:13px/1
 /* barra superior estilo madera */
 .barra{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;
   background:repeating-linear-gradient(90deg,var(--madera) 0 3px,var(--madera2) 3px 7px);border-bottom:2px solid #000}
+.x{flex:none;width:28px;height:28px;padding:0;border-radius:4px;border:1px solid #000;background:linear-gradient(#f6eedb,var(--crema2));color:#5a1d12;font:700 14px/1 system-ui;border-bottom-width:3px}
+.x:active{transform:translateY(1px);border-bottom-width:1px}
+.der{display:flex;align-items:center;gap:6px;min-width:0}
 .marca{font:700 12px/1 system-ui;letter-spacing:2px;color:var(--crema2)}
 .lcd{font:18px/1 'VT323',monospace;color:var(--ambar);background:#0d0904;border:1px solid #000;border-radius:3px;padding:2px 6px;
   box-shadow:inset 0 0 6px rgba(255,176,0,.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
@@ -47,11 +50,11 @@ html,body{margin:0;height:100%;background:#1c130c;color:var(--crema);font:13px/1
 #zona{position:absolute;border:2px dashed #ffd400;background:rgba(255,212,0,.10);pointer-events:none}
 #zona.editando{border-style:solid;background:rgba(255,212,0,.22)}
 #marco.editando{outline:2px solid #ffd400;outline-offset:-2px}
-video.noche{filter:brightness(1.9) contrast(1.35) grayscale(1) sepia(1) hue-rotate(65deg) saturate(2.6)}
 #bFull{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:6px;
   border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.45);color:#fff;font-size:16px;z-index:5;padding:0}
 #avisos{position:absolute;left:6px;top:6px;display:flex;flex-direction:column;gap:4px;z-index:5;pointer-events:none}
 .av{font:16px/1 'VT323',monospace;padding:3px 6px;border-radius:3px;background:rgba(0,0,0,.65);animation:titila 1s steps(2,start) infinite}
+.av.caida{color:#fff;border:1px solid #ff3b30;background:rgba(160,20,10,.75)}
 .av.bat{color:#ff5a3c;border:1px solid #ff5a3c}.av.wifi{color:var(--ambar);border:1px solid var(--ambar)}
 @keyframes titila{to{visibility:hidden}}
 #alerta{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:6;font:18px/1 'VT323',monospace;color:#1c130c;
@@ -73,7 +76,7 @@ body.full #marco{position:fixed;inset:0;z-index:20}
 
 <!-- INICIO -->
 <section id="inicio" class="pantalla">
-  <div class="barra"><span class="marca">CAMVEL</span><span class="lcd">LISTO</span></div>
+  <div class="barra"><span class="marca">CAMVEL</span><span class="der"><span class="lcd">LISTO</span><button class="x" aria-label="Cerrar">✕</button></span></div>
   <div class="centro">
     <button class="k ancha nar" id="bCam"><span class="ic">📷</span>USAR COMO CÁMARA</button>
     <button class="k ancha" id="bVis"><span class="ic">📺</span>USAR COMO VISOR</button>
@@ -83,7 +86,7 @@ body.full #marco{position:fixed;inset:0;z-index:20}
 
 <!-- CÁMARA -->
 <section id="cam" class="pantalla hide">
-  <div class="barra"><span class="marca">CÁMARA</span><span class="codigo" id="codigo">······</span></div>
+  <div class="barra"><span class="marca">CÁMARA</span><span class="der"><span class="codigo" id="codigo">······</span><button class="x" aria-label="Cerrar">✕</button></span></div>
   <div id="marcoCam"><video id="vLocal" autoplay playsinline muted></video></div>
   <div class="linea" id="stCam">ESPERANDO VISOR…</div>
   <div class="panel"><div class="teclas" style="grid-template-columns:repeat(2,minmax(0,1fr))">
@@ -91,11 +94,11 @@ body.full #marco{position:fixed;inset:0;z-index:20}
     <button class="k" id="bApagar"><span class="ic">⏻</span>APAGAR PANTALLA</button>
   </div></div>
 </section>
-<div id="negro" class="hide"><span>transmitiendo · tocá dos veces para ver</span></div>
+<div id="negro" class="hide"><span>tocá dos veces para ver</span></div>
 
 <!-- VISOR -->
 <section id="vis" class="pantalla hide">
-  <div class="barra"><span class="marca">VISOR</span><span class="lcd" id="lcdVis">SIN CONEXIÓN</span></div>
+  <div class="barra"><span class="marca">VISOR</span><span class="der"><span class="lcd" id="lcdVis">SIN CONEXIÓN</span><button class="x" aria-label="Cerrar">✕</button></span></div>
   <div id="conectar" class="centro">
     <p class="nota">Código que muestra el celular cámara:</p>
     <input class="cod" id="inCod" inputmode="numeric" maxlength="6" placeholder="000000">
@@ -130,6 +133,8 @@ const $=id=>document.getElementById(id);
 const PRE='camcel-';
 const ICE={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]}};
 const show=id=>['inicio','cam','vis'].forEach(s=>$(s).classList.toggle('hide',s!==id));
+const NAT=(window.Capacitor&&window.Capacitor.Plugins)||{};
+const nat=async(pl,m,a)=>{try{if(NAT[pl]&&NAT[pl][m])return await NAT[pl][m](a)}catch(e){}};
 const leer=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const guardar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
@@ -150,10 +155,11 @@ async function modoNoche(on){
   const c=t.getCapabilities();let hw=false;
   const probar=async a=>{try{await t.applyConstraints({advanced:[a]});hw=true}catch(e){}};
   if(on){
-    if(c.exposureCompensation)await probar({exposureCompensation:c.exposureCompensation.max});
+    /* el lente del celular tiene apertura fija: se gana luz con más tiempo de exposición y más ISO */
+    if(c.frameRate)await probar({frameRate:Math.max(c.frameRate.min||5,8)});
     if(c.iso&&c.exposureTime&&c.exposureMode&&c.exposureMode.includes('manual'))
-      await probar({exposureMode:'manual',iso:c.iso.max,exposureTime:Math.min(c.exposureTime.max,667)});
-    if(c.frameRate)await probar({frameRate:Math.max(c.frameRate.min||5,12)});
+      await probar({exposureMode:'manual',iso:c.iso.max,exposureTime:Math.min(c.exposureTime.max,1250)});
+    else if(c.exposureCompensation)await probar({exposureCompensation:c.exposureCompensation.max});
   }else{
     if(c.exposureMode&&c.exposureMode.includes('continuous'))await probar({exposureMode:'continuous'});
     if(c.exposureCompensation)await probar({exposureCompensation:0});
@@ -161,8 +167,35 @@ async function modoNoche(on){
   }
   return hw;
 }
+/* realce nocturno en la cámara: suma cuadros (menos ruido) y ajusta ganancia según la luz */
+const pc2=document.createElement('canvas');pc2.width=640;pc2.height=360;
+const pcx=pc2.getContext('2d',{willReadFrequently:true});
+let acc=null,lazo=null,pistaNoche=null;
+function cuadroNoche(){
+  const v=$('vLocal');if(!v.videoWidth)return;
+  pcx.drawImage(v,0,0,640,360);
+  const im=pcx.getImageData(0,0,640,360),d=im.data,n=640*360;
+  if(!acc||acc.length!==n)acc=new Float32Array(n);
+  let suma=0;
+  for(let i=0,j=0;j<n;i+=4,j++){const y=.3*d[i]+.59*d[i+1]+.11*d[i+2];acc[j]=acc[j]*.7+y*.3;suma+=acc[j]}
+  const g=Math.min(10,Math.max(1,115/((suma/n)+1)));
+  for(let i=0,j=0;j<n;i+=4,j++){const y=Math.min(255,acc[j]*g);d[i]=y*.45;d[i+1]=y;d[i+2]=y*.4}
+  pcx.putImageData(im,0,0);
+}
+function cambiarPista(nueva){
+  const pc=call&&call.peerConnection;if(!pc)return;
+  pc.getSenders().forEach(s=>{if(s.track&&s.track.kind==='video')s.replaceTrack(nueva)});
+}
+function realce(on){
+  clearInterval(lazo);lazo=null;
+  if(on){
+    acc=null;lazo=setInterval(cuadroNoche,80);
+    pistaNoche=pistaNoche||pc2.captureStream(12).getVideoTracks()[0];
+    cambiarPista(pistaNoche);
+  }else cambiarPista(stream.getVideoTracks()[0]);
+}
 
-function apagarPantalla(on){$('negro').classList.toggle('hide',!on)}
+function apagarPantalla(on){$('negro').classList.toggle('hide',!on);nat('ScreenBrightness','setBrightness',{brightness:on?0:-1})}
 let toqueNegro=0;
 $('negro').addEventListener('pointerdown',()=>{const a=Date.now();if(a-toqueNegro<350)apagarPantalla(false);toqueNegro=a});
 $('bApagar').onclick=()=>apagarPantalla(true);
@@ -178,27 +211,42 @@ function enviarEstado(){
 }
 setInterval(enviarEstado,20000);
 
+let ultimoVisor=0,intentosId=0;
+function visorCaido(){$('stCam').textContent='VISOR DESCONECTADO · ESPERANDO…';apagarPantalla(false);conn=null}
+setInterval(()=>{
+  if(conn&&conn.open){conn.send({t:'hb'});if(Date.now()-ultimoVisor>9000)visorCaido()}
+},2000);
 function iniciarPeerCamara(){
-  const cod=String(Math.floor(100000+Math.random()*900000));
+  let cod=leer('camcel-codigo');
+  if(!/^\d{6}$/.test(cod||'')||intentosId>4){cod=String(Math.floor(100000+Math.random()*900000));intentosId=0}
+  guardar('camcel-codigo',cod);
   peer=new Peer(PRE+cod,ICE);
-  peer.on('open',()=>{$('codigo').textContent=cod});
-  peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();iniciarPeerCamara();return}$('stCam').textContent='ERROR: '+e.type});
+  peer.on('open',()=>{$('codigo').textContent=cod;intentosId=0});
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){peer.destroy();intentosId++;setTimeout(iniciarPeerCamara,intentosId>4?0:4000);$('stCam').textContent='RECUPERANDO CÓDIGO…';return}
+    if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'){$('stCam').textContent='SIN INTERNET · REINTENTANDO…';setTimeout(()=>{try{peer.reconnect()}catch(x){}},4000);return}
+    $('stCam').textContent='ERROR: '+e.type});
   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
   peer.on('connection',c=>{
     conn=c;
     c.on('open',()=>{
       $('stCam').textContent='VISOR CONECTADO ✔';
+      try{call&&call.close()}catch(e){}
       call=peer.call(c.peer,stream);
+      if(noche)setTimeout(()=>realce(true),1500);
+      ultimoVisor=Date.now();
       call.on('stream',s=>{const a=new Audio();a.srcObject=s;a.play().catch(()=>{})});
       enviarEstado();
       setTimeout(()=>{if(conn&&conn.open)apagarPantalla(true)},1500);
     });
     c.on('data',async d=>{
+      ultimoVisor=Date.now();
       if(d.t==='girar'){
         facing=facing==='environment'?'user':'environment';
         await abrirCamara();
         const pc=call&&call.peerConnection;
         if(pc)pc.getSenders().forEach(s=>{const n=stream.getTracks().find(t=>s.track&&t.kind===s.track.kind);if(n)s.replaceTrack(n)});
+        if(noche)realce(true);
         luz=false;c.send({t:'luz',v:false});
       }
       if(d.t==='luz'){
@@ -206,10 +254,10 @@ function iniciarPeerCamara(){
         try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:luz}]});c.send({t:'luz',v:luz})}
         catch(e){luz=false;c.send({t:'aviso',m:'ESTE CELULAR NO DEJA USAR LA LINTERNA'})}
       }
-      if(d.t==='noche'){noche=d.v;const hw=await modoNoche(noche);c.send({t:'noche',v:noche,hw})}
+      if(d.t==='noche'){noche=d.v;const hw=await modoNoche(noche);realce(noche);c.send({t:'noche',v:noche,hw})}
       if(d.t==='zona'){zonaCam=d.z;$('stCam').textContent=d.z?'VISOR CONECTADO ✔ · ZONA':'VISOR CONECTADO ✔'}
     });
-    c.on('close',()=>{$('stCam').textContent='VISOR DESCONECTADO · ESPERANDO…';apagarPantalla(false)});
+    c.on('close',()=>{if(conn===c)visorCaido()});
   });
 }
 
@@ -238,7 +286,7 @@ setInterval(()=>{
 
 $('bCam').onclick=async()=>{
   show('cam');
-  try{await abrirCamara();despierto();iniciarPeerCamara()}
+  try{await abrirCamara();despierto();nat('KeepAwake','keepAwake');iniciarPeerCamara()}
   catch(e){$('stCam').textContent='SIN CÁMARA: '+e.message}
 };
 
@@ -249,36 +297,66 @@ $('bVis').onclick=()=>show('vis');
 const lcd=t=>$('lcdVis').textContent=t;
 const linea=t=>$('estadoVis').textContent=t||'\u00a0';
 
-$('bConectar').onclick=async()=>{
-  const cod=$('inCod').value.trim();
-  if(!/^\d{6}$/.test(cod)){linea('EL CÓDIGO TIENE 6 NÚMEROS');return}
-  lcd('CONECTANDO…');
-  try{micStream=await navigator.mediaDevices.getUserMedia({audio:true});micStream.getAudioTracks()[0].enabled=false}catch(e){micStream=null}
+let codigoActual=null,conectado=false,caido=false,ultimoMsg=0,ultIntento=0;
+function mostrarVivo(on){$('conectar').classList.toggle('hide',on);$('marco').classList.toggle('hide',!on);$('ctrl').classList.toggle('hide',!on)}
+function abrirConn(){
+  try{vconn&&vconn.close()}catch(e){}
+  const c=vpeer.connect(PRE+codigoActual,{reliable:true});vconn=c;
+  c.on('open',()=>{
+    if(vconn!==c)return;
+    conectado=true;caido=false;ultimoMsg=Date.now();
+    lcd('EN VIVO ●');linea('');mostrarVivo(true);
+    c.send({t:'zona',z:zona});dibujarZona();ajustar();avisos();
+  });
+  c.on('data',d=>{
+    ultimoMsg=Date.now();
+    if(d.t==='mov')alertaMov();
+    if(d.t==='luz')$('bLuz').classList.toggle('on',d.v);
+    if(d.t==='noche'){$('bNoche').classList.toggle('on',d.v);
+      if(d.v)linea(d.hw?'NOCHE: EXPOSICIÓN LARGA + REALCE EN LA CÁMARA':'NOCHE: REALCE EN LA CÁMARA (NO DEJA ALARGAR LA EXPOSICIÓN)');else linea('')}
+    if(d.t==='estado'){estadoCam=d;avisos()}
+    if(d.t==='aviso')linea(d.m);
+  });
+  c.on('close',()=>{if(vconn===c&&conectado)marcarCaido()});
+}
+function marcarCaido(){
+  if(caido)return;
+  conectado=false;caido=true;lcd('SIN SEÑAL');linea('CÁMARA DESCONECTADA · REINTENTANDO…');avisos();
+  if(navigator.vibrate)navigator.vibrate([200,100,200]);campanita();
+}
+function conectar(){
+  if(vpeer&&!vpeer.destroyed&&vpeer.open){abrirConn();return}
+  if(vpeer&&!vpeer.destroyed&&vpeer.disconnected){try{vpeer.reconnect()}catch(e){}return}
+  if(vpeer&&!vpeer.destroyed)return;
   vpeer=new Peer(ICE);
-  vpeer.on('error',e=>{lcd('ERROR');linea(e.type==='peer-unavailable'?'NO SE ENCONTRÓ ESE CÓDIGO':'ERROR: '+e.type)});
-  vpeer.on('open',()=>{
-    vconn=vpeer.connect(PRE+cod,{reliable:true});
-    vconn.on('open',()=>{
-      lcd('EN VIVO ●');linea('');
-      $('conectar').classList.add('hide');$('marco').classList.remove('hide');$('ctrl').classList.remove('hide');
-      vconn.send({t:'zona',z:zona});dibujarZona();ajustar();
-    });
-    vconn.on('data',d=>{
-      if(d.t==='mov')alertaMov();
-      if(d.t==='luz')$('bLuz').classList.toggle('on',d.v);
-      if(d.t==='noche'){$('bNoche').classList.toggle('on',d.v);$('vRemoto').classList.toggle('noche',d.v);
-        if(d.v)linea(d.hw?'NOCHE: EXPOSICIÓN DE LA CÁMARA AL MÁXIMO':'NOCHE: REALCE DE IMAGEN (ESTA CÁMARA NO DEJA SUBIR LA EXPOSICIÓN)');else linea('')}
-      if(d.t==='estado'){estadoCam=d;avisos()}
-      if(d.t==='aviso')linea(d.m);
-    });
-    vconn.on('close',()=>{lcd('SIN CONEXIÓN');linea('SE CORTÓ LA CONEXIÓN');$('conectar').classList.remove('hide');$('marco').classList.add('hide');$('ctrl').classList.add('hide');salirFull()});
+  vpeer.on('open',abrirConn);
+  vpeer.on('disconnected',()=>{try{vpeer.reconnect()}catch(e){}});
+  vpeer.on('error',e=>{
+    if(caido)return;
+    if(!conectado){lcd('ERROR');linea(e.type==='peer-unavailable'?'NO SE ENCONTRÓ ESE CÓDIGO':'ERROR: '+e.type)}
   });
   vpeer.on('call',c=>{
-    vcall=c;
+    try{vcall&&vcall.close()}catch(e){}
+    vcall=c;ant=null;
     c.answer(micStream||undefined);
     c.on('stream',s=>{const v=$('vRemoto');v.srcObject=s;v.play().catch(()=>{})});
   });
+}
+setInterval(()=>{
+  const ahora=Date.now();
+  if(conectado){if(vconn&&vconn.open)vconn.send({t:'hb'});if(ahora-ultimoMsg>7000)marcarCaido()}
+  const pc=vcall&&vcall.peerConnection;
+  if(conectado&&pc&&(pc.iceConnectionState==='failed'||pc.iceConnectionState==='disconnected')&&ahora-ultimoMsg>4000)marcarCaido();
+  if(caido&&codigoActual&&ahora-ultIntento>5000){ultIntento=ahora;conectar()}
+},2000);
+$('bConectar').onclick=async()=>{
+  const cod=$('inCod').value.trim();
+  if(!/^\d{6}$/.test(cod)){linea('EL CÓDIGO TIENE 6 NÚMEROS');return}
+  codigoActual=cod;guardar('camcel-ultimo',cod);lcd('CONECTANDO…');
+  if(!micStream){try{micStream=await navigator.mediaDevices.getUserMedia({audio:true});micStream.getAudioTracks()[0].enabled=false}catch(e){micStream=null}}
+  conectar();
 };
+{const u=leer('camcel-ultimo');if(u)$('inCod').value=u}
 $('vRemoto').addEventListener('loadedmetadata',ajustar);
 $('vRemoto').addEventListener('resize',ajustar);
 
@@ -306,6 +384,7 @@ let batVisor=null;
 if(navigator.getBattery)navigator.getBattery().then(b=>{batVisor=b;['levelchange','chargingchange'].forEach(e=>b.addEventListener(e,avisos))}).catch(()=>{});
 function avisos(){
   const a=[];
+  if(caido)a.push(['caida','CÁMARA DESCONECTADA']);
   if(estadoCam.bat!=null&&estadoCam.bat<=20&&!estadoCam.carga)a.push(['bat','BATERÍA CÁMARA '+estadoCam.bat+'%']);
   if(batVisor&&batVisor.level<=.2&&!batVisor.charging)a.push(['bat','BATERÍA VISOR '+Math.round(batVisor.level*100)+'%']);
   const lenta=r=>r==='slow-2g'||r==='2g';
@@ -431,13 +510,23 @@ $('bGirar').onclick=()=>vconn&&vconn.send({t:'girar'});
 $('bLuz').onclick=()=>vconn&&vconn.send({t:'luz'});
 $('bNoche').onclick=()=>vconn&&vconn.send({t:'noche',v:!$('bNoche').classList.contains('on')});
 $('bSonido').onclick=()=>{const v=$('vRemoto');v.muted=!v.muted;$('bSonido').classList.toggle('on',!v.muted)};
-$('bSalir').onclick=()=>{try{vconn&&vconn.close();vpeer&&vpeer.destroy()}catch(e){}location.reload()};
+$('bSalir').onclick=()=>{codigoActual=null;caido=false;conectado=false;try{vconn&&vconn.close();vpeer&&vpeer.destroy()}catch(e){}location.reload()};
+async function cerrarApp(){
+  codigoActual=null;
+  try{vconn&&vconn.close();vpeer&&vpeer.destroy();conn&&conn.close();peer&&peer.destroy()}catch(e){}
+  try{stream&&stream.getTracks().forEach(t=>t.stop());micStream&&micStream.getTracks().forEach(t=>t.stop())}catch(e){}
+  await nat('ScreenBrightness','setBrightness',{brightness:-1});await nat('KeepAwake','allowSleep');
+  if(NAT.App&&NAT.App.exitApp){NAT.App.exitApp();return}
+  try{window.close()}catch(e){}
+  location.reload();
+}
+document.querySelectorAll('.x').forEach(b=>b.onclick=cerrarApp);
 const fecha=()=>new Date().toLocaleString('sv').replace(/[: ]/g,'-');
 const bajar=(url,n)=>{const a=document.createElement('a');a.href=url;a.download=n;document.body.appendChild(a);a.click();a.remove()};
 $('bFoto').onclick=()=>{
   const v=$('vRemoto');if(!v.videoWidth)return;
   const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
-  const g=c.getContext('2d');if(v.classList.contains('noche'))g.filter=getComputedStyle(v).filter;g.drawImage(v,0,0);
+  c.getContext('2d').drawImage(v,0,0);
   bajar(c.toDataURL('image/jpeg',.92),'foto-'+fecha()+'.jpg');linea('FOTO GUARDADA');
 };
 $('bGrabar').onclick=()=>{
